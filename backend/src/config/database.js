@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import "dotenv/config";
 
-export async function connectDatabase() {
+export const connectDatabase = async () => {
   const mongoUri = process.env.MONGODB_URI;
 
   if (!mongoUri) {
@@ -9,9 +9,9 @@ export async function connectDatabase() {
   }
 
   await mongoose.connect(mongoUri);
-  console.log("MongoDB conectado");
+  console.log("MongoDB conectado!!!!");
 }
 
-export async function disconnectDatabase() {
+export const disconnectDatabase = async () => {
   await mongoose.disconnect();
 }

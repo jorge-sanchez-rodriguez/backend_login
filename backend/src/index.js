@@ -23,8 +23,13 @@ const startServer = async () => {
   } catch (error) {
     console.error("No se pudo iniciar el backend:", error.message);
     await disconnectDatabase();
+    // Finaliza el proceso de node indicando que ha habido un error (1)
     process.exit(1);
   }
 }
 
+// Inicia el servidor
 startServer();
+
+// Necesitad de la función startServer
+// Arrancar la base de datos fuera del inicio de express
