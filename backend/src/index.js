@@ -2,15 +2,14 @@ import express from "express";
 import cors from "cors";
 import "dotenv/config";
 import { connectDatabase, disconnectDatabase } from "./config/database.js";
+import router from "./routes/index.js";
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
 
-app.get("/", (_request, response) => {
-  response.json({ message: "Backend activo" });
-});
+app.use("/", router);
 
 const startServer = async () => {
   try {
