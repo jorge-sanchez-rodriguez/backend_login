@@ -83,11 +83,9 @@ backend/
 
 #### 2. Guardar la cadena en el proyecto
 
-En `backend/.env`, añadir una variable `MONGODB_URI` con la cadena obtenida. Este ejemplo contiene valores ficticios:
+En `backend/.env`, añadir una variable `MONGODB_URI` con la cadena obtenida:
 
-```env
 MONGODB_URI=mongodb+srv://usuario:password@cluster-ejemplo.mongodb.net/login_register?retryWrites=true&w=majority
-```
 
 La cadena contiene:
 
@@ -103,29 +101,13 @@ El archivo `backend/.env` esta ignorado por Git. No compartir la cadena completa
 
 #### 3. Conectar desde el backend
 
-El proyecto utiliza `mongoose` y `dotenv`, ya incluidos en las dependencias. En `backend/src/config/database.js`, `dotenv` carga el `.env` y `mongoose.connect()` abre la conexion:
-
-```js
-import mongoose from "mongoose";
-import "dotenv/config";
-
-export async function connectDatabase() {
-  const mongoUri = process.env.MONGODB_URI;
-
-  if (!mongoUri) {
-    throw new Error("Falta la variable MONGODB_URI en backend/.env");
-  }
-
-  await mongoose.connect(mongoUri);
-  console.log("MongoDB conectado");
-}
-
-export async function disconnectDatabase() {
-  await mongoose.disconnect();
-}
-```
+El proyecto utiliza `mongoose` y `dotenv`, ya incluidos en las dependencias. En `backend/src/config/database.js`, `dotenv` carga el `.env`, `mongoose.connect()` abre la conexion y se espera a la creacion de los indices del modelo `Auth`.
 
 En `backend/src/index.js`, se llama a `await connectDatabase()` antes de `app.listen()`, para no iniciar el servidor hasta completar la conexion. Ejecutar los comandos desde `backend/` para que `dotenv` encuentre ese `.env`.
+
+El modelo `Auth` utiliza la coleccion `auths` para las cuentas de autenticacion. Las cuentas guardadas anteriormente en `users` no se trasladan automaticamente y ya no se utilizan para el inicio de sesion.
+
+El indice unico de `email` impide guardar dos cuentas con el mismo correo. Si ya hay correos duplicados en `auths`, el indice no puede crearse y el backend no arranca hasta resolverlos manualmente; no se eliminan cuentas automaticamente. Registrar un email repetido devuelve HTTP 409.
 
 #### 4. Comprobar la conexion
 
@@ -141,11 +123,46 @@ Si aparece `authentication failed`, comprobar el usuario y la contraseña de **D
 
 ## 6. Registro e inicio de sesion
 
-- Validar correo y contraseña.
-- Comprobar que el usuario no exista.
-- Cifrar la contraseña antes de guardarla.
-- Crear la cookie o el token tras iniciar sesion.
-- Nunca devolver contraseñas o hashes al cliente.
+Las rutas de autenticacion se montan bajo `/auth` desde `backend/src/routes/index.js`. Por tanto, los endpoints actuales son `POST /auth/register` y `POST /auth/login`.
+
+### Registro implementado
+
+1. El controlador recibe los datos JSON de la peticion y llama al servicio de autenticacion.
+2. El servicio comprueba que el cuerpo sea un objeto y que `email` y `password`, si se proporcionan, sean cadenas.
+3. El servicio toma del cuerpo solamente `email` y `password`, crea el usuario Mongoose y lo valida antes de guardarlo. El correo es obligatorio, se recortan los espacios de los extremos, debe tener un formato valido y no superar 254 caracteres. La contraseña es obligatoria, debe tener al menos 8 caracteres y no superar 72 bytes UTF-8. El esquema establece `user` como rol predeterminado; otros campos enviados en el cuerpo, incluido `role`, no se copian al usuario.
+4. Se comprueba si ya existe el correo y se cifra la contraseña con `bcryptjs` usando un factor de coste de 10. El indice unico de MongoDB protege tambien frente a registros duplicados concurrentes.
+5. Se guarda el usuario y se responde con HTTP 201 y los campos `id`, `email` y `role`; la contraseña cifrada no se incluye en la respuesta.
+
+Los datos invalidos producen HTTP 400 y un correo duplicado HTTP 409.
+
+Ejemplo de cuerpo:
+
+```json
+{
+  "email": "usuario@ejemplo.com",
+  "password": "una-clave-segura"
+}
+```
+
+### Inicio de sesion implementado
+
+1. El controlador pasa el correo y la contraseña recibidos al servicio.
+2. El servicio comprueba el cuerpo y valida el correo y la contraseña con las mismas restricciones del modelo que en el registro, incluido el limite de 72 bytes UTF-8.
+3. Busca el usuario por correo y compara la contraseña recibida con el hash guardado mediante `bcrypt.compare`.
+4. Si coinciden, responde con HTTP 200 y los campos `id`, `email` y `role`, sin incluir el hash. Los datos invalidos producen HTTP 400; las credenciales incorrectas devuelven HTTP 401 con un mensaje generico.
+
+Ejemplo de cuerpo:
+
+```json
+{
+  "email": "usuario@ejemplo.com",
+  "password": "una-clave-segura"
+}
+```
+
+### Estado pendiente
+
+El inicio de sesion todavia no crea ni devuelve un token o una cookie, por lo que aun no mantiene una sesion autenticada. No se debe considerar implementada la proteccion de rutas hasta completar esos pasos.
 
 ## 7. Sesiones y permisos
 

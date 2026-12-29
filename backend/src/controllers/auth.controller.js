@@ -1,18 +1,37 @@
 
-import authService from '../services/auth.service.js';
+import authService, { EmailAlreadyRegisteredError, InvalidRegistrationError, InvalidCredentialsError, InvalidLoginError } from '../services/auth.service.js';
 
 const register = async (req, res) => {
     try {
         const createdUser = await authService.register(req.body);
         res.status(201).json({ message: 'User created successfully', user: createdUser });
     } catch (error) {
-        console.error('Error creating user:', error);
-        res.status(500).json({ message: 'Error creating user' });
+        if (error instanceof InvalidRegistrationError) {
+            return res.status(400).json({ message: error.message });
+        }
+        if (error instanceof EmailAlreadyRegisteredError || (error.code === 11000 && error.keyPattern?.email)) {
+            return res.status(409).json({ message: 'El correo electrónico ya está registrado' });
+        }
+        console.error('Error al crear el usuario:', error);
+        res.status(500).json({ message: 'Error al crear el usuario' });
     }
 };
 
-const login = (req, res) => {
-
+const login = async (req, res) => {
+    try {
+        const loggedUser = await authService.login(req.body);
+        res.status(200).json({ message: 'User logged in successfully', user: loggedUser });
+    } catch (error) {
+        if (error instanceof InvalidLoginError) {
+            return res.status(400).json({ message: error.message });
+        }
+        if (error instanceof InvalidCredentialsError) {
+            console.error('Error al iniciar sesión:', error);
+            return res.status(401).json({ message: 'Credenciales incorrectas' });
+        }
+        console.error('Error al iniciar sesión:', error);
+        res.status(500).json({ message: 'Error al iniciar sesión' });
+    }
 };
 
 
