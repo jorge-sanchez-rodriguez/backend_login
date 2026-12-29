@@ -113,7 +113,7 @@ El indice unico de `email` impide guardar dos cuentas con el mismo correo. Si ya
 
 El modelo `UserProfile` utiliza la coleccion `userprofiles`. Su campo obligatorio `auth` contiene un `ObjectId` con referencia a `Auth`; un indice unico impide asociar mas de un perfil a la misma cuenta. Si ya hay perfiles duplicados, el indice no puede crearse y el backend no arranca hasta resolverlos manualmente.
 
-MongoDB no comprueba automaticamente que la cuenta referenciada exista ni elimina el perfil si se borra la cuenta. Esas comprobaciones quedan pendientes al implementar la creacion y eliminacion de perfiles. El registro actual no crea perfiles automaticamente.
+MongoDB no comprueba automaticamente que la cuenta referenciada exista ni elimina el perfil si se borra la cuenta. El servicio comprueba que la cuenta exista al crear un perfil, pero no elimina el perfil automaticamente al borrar la cuenta. El registro actual no crea perfiles automaticamente.
 
 El perfil requiere `name`, `surname`, `birthDate` y `salary`, ademas de la cuenta. El nombre y los apellidos se recortan y admiten hasta 100 y 150 caracteres; la fecha de nacimiento debe ser valida y no futura. La direccion y cada uno de sus campos son opcionales; calle, ciudad, codigo postal y pais tienen longitudes maximas de 200, 100, 20 y 100 caracteres respectivamente. El sueldo es un numero finito no negativo que representa el sueldo final; no se almacenan la moneda ni el periodo.
 
@@ -198,7 +198,7 @@ Si se elimina una cuenta, su JWT seguira siendo valido hasta que caduque y podri
 | PATCH | `/users/:id` | Actualizar los campos enviados. |
 | DELETE | `/users/:id` | Eliminar el perfil, sin eliminar la cuenta `Auth`. |
 
-Ejemplo de creacion; `auth` debe contener el identificador de una cuenta existente:
+Ejemplo de creacion; `auth` debe contener el identificador de la cuenta autenticada, sustituyendo el valor de ejemplo:
 
 ```json
 {
