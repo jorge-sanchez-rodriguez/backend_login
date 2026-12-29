@@ -47,10 +47,6 @@ const userprofileSchema = new mongoose.Schema({
         type: Number,
         required: [true, "El sueldo es obligatorio"],
         min: [0, "El sueldo no puede ser negativo"],
-        validate: {
-            validator: Number.isFinite,
-            message: "El sueldo debe ser un numero finito",
-        },
     },
 }, { timestamps: true });
 
