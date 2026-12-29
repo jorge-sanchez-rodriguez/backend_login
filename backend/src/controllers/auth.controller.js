@@ -1,6 +1,8 @@
 
 import authService, { EmailAlreadyRegisteredError, InvalidRegistrationError, InvalidCredentialsError, InvalidLoginError } from '../services/auth.service.js';
 
+import jwt from 'jsonwebtoken';
+
 const register = async (req, res) => {
     try {
         const createdUser = await authService.register(req.body);
@@ -20,6 +22,25 @@ const register = async (req, res) => {
 const login = async (req, res) => {
     try {
         const loggedUser = await authService.login(req.body);
+
+        const token = jwt.sign(
+            {},
+            process.env.JWT_SECRET,
+            {
+                subject: loggedUser.id,
+                expiresIn: '15m',
+                algorithm: 'HS256'
+            }
+        );
+
+        res.cookie('token', token, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV !== 'development',
+            sameSite: 'lax',
+            maxAge: 15 * 60 * 1000
+        });
+
+
         res.status(200).json({ message: 'User logged in successfully', user: loggedUser });
     } catch (error) {
         if (error instanceof InvalidLoginError) {

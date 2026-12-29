@@ -6,6 +6,7 @@ export class InvalidProfileError extends Error {}
 export class ProfileNotFoundError extends Error {}
 export class ProfileAccountNotFoundError extends Error {}
 export class ProfileAlreadyExistsError extends Error {}
+export class ProfileForbiddenError extends Error {}
 
 const profileFields = ['name', 'surname', 'phone', 'birthDate', 'address', 'avatar', 'salary'];
 const addressFields = ['street', 'city', 'postalCode', 'country'];
@@ -62,7 +63,7 @@ const saveProfile = async (profile) => {
     return profile;
 };
 
-const create = async (data) => {
+const create = async (data, actor) => {
     validateInput(data, true);
     const profile = new UserProfile(data);
     try {
@@ -73,26 +74,31 @@ const create = async (data) => {
         }
         throw error;
     }
+    if (String(profile.auth) !== actor.id) {
+        throw new ProfileForbiddenError('No puedes crear un perfil para otra cuenta');
+    }
     if (!await Auth.exists({ _id: profile.auth })) {
         throw new ProfileAccountNotFoundError('La cuenta no existe');
     }
     return saveProfile(profile);
 };
 
-const list = async () => UserProfile.find();
+const profileFilter = (actor) => ({ auth: actor.id });
 
-const getById = async (id) => {
+const list = async (actor) => UserProfile.find(profileFilter(actor));
+
+const getById = async (id, actor) => {
     validateId(id);
-    const profile = await UserProfile.findById(id);
+    const profile = await UserProfile.findOne({ _id: id, ...profileFilter(actor) });
     if (!profile) {
         throw new ProfileNotFoundError('Perfil no encontrado');
     }
     return profile;
 };
 
-const update = async (id, data) => {
+const update = async (id, data, actor) => {
     validateInput(data, false);
-    const profile = await getById(id);
+    const profile = await getById(id, actor);
 
     for (const [field, value] of Object.entries(data)) {
         if (field === 'address' && value !== null) {
@@ -107,9 +113,9 @@ const update = async (id, data) => {
     return saveProfile(profile);
 };
 
-const remove = async (id) => {
+const remove = async (id, actor) => {
     validateId(id);
-    const profile = await UserProfile.findByIdAndDelete(id);
+    const profile = await UserProfile.findOneAndDelete({ _id: id, ...profileFilter(actor) });
     if (!profile) {
         throw new ProfileNotFoundError('Perfil no encontrado');
     }

@@ -3,6 +3,7 @@ import userProfileService, {
     ProfileNotFoundError,
     ProfileAccountNotFoundError,
     ProfileAlreadyExistsError,
+    ProfileForbiddenError,
 } from '../services/userProfile.service.js';
 
 const handleError = (res, error) => {
@@ -15,13 +16,16 @@ const handleError = (res, error) => {
     if (error instanceof ProfileAlreadyExistsError) {
         return res.status(409).json({ message: error.message });
     }
+    if (error instanceof ProfileForbiddenError) {
+        return res.status(403).json({ message: error.message });
+    }
     console.error('Error al gestionar perfiles:', error.name);
     return res.status(500).json({ message: 'Error al gestionar perfiles' });
 };
 
 const create = async (req, res) => {
     try {
-        const profile = await userProfileService.create(req.body);
+        const profile = await userProfileService.create(req.body, req.auth);
         return res.status(201).json({ profile });
     } catch (error) {
         return handleError(res, error);
@@ -30,7 +34,7 @@ const create = async (req, res) => {
 
 const list = async (req, res) => {
     try {
-        const profiles = await userProfileService.list();
+        const profiles = await userProfileService.list(req.auth);
         return res.status(200).json({ profiles });
     } catch (error) {
         return handleError(res, error);
@@ -39,7 +43,7 @@ const list = async (req, res) => {
 
 const getById = async (req, res) => {
     try {
-        const profile = await userProfileService.getById(req.params.id);
+        const profile = await userProfileService.getById(req.params.id, req.auth);
         return res.status(200).json({ profile });
     } catch (error) {
         return handleError(res, error);
@@ -48,7 +52,7 @@ const getById = async (req, res) => {
 
 const update = async (req, res) => {
     try {
-        const profile = await userProfileService.update(req.params.id, req.body);
+        const profile = await userProfileService.update(req.params.id, req.body, req.auth);
         return res.status(200).json({ profile });
     } catch (error) {
         return handleError(res, error);
@@ -57,7 +61,7 @@ const update = async (req, res) => {
 
 const remove = async (req, res) => {
     try {
-        await userProfileService.remove(req.params.id);
+        await userProfileService.remove(req.params.id, req.auth);
         return res.status(204).end();
     } catch (error) {
         return handleError(res, error);

@@ -8,7 +8,7 @@ import userProfileRouter from './userProfile.routes.js';
 
 
 router.use('/auth', authRouter);
-router.use('/profiles', userProfileRouter);
+router.use('/users', userProfileRouter);
 
 
 export default router;

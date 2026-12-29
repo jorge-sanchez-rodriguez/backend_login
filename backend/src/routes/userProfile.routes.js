@@ -1,14 +1,10 @@
 import Router from 'express';
 import userProfileController from '../controllers/userProfile.controller.js';
+import authMiddleware from '../middlewares/auth.middleware.js';
 
 const userProfileRouter = Router();
 
-userProfileRouter.use((req, res, next) => {
-    if (process.env.NODE_ENV !== 'development') {
-        return res.status(403).json({ message: 'El CRUD de perfiles solo está disponible en desarrollo' });
-    }
-    next();
-});
+userProfileRouter.use(authMiddleware);
 
 userProfileRouter.post('/', userProfileController.create);
 userProfileRouter.get('/', userProfileController.list);
