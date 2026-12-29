@@ -112,6 +112,11 @@ const login = async (data) => {
         throw new InvalidCredentialsError('Contraseña incorrectos');
     }
 
+    const result = await Auth.updateOne({ _id: existingUser._id }, { $inc: { loginCount: 1 } });
+    if (result.matchedCount !== 1) {
+        throw new Error('No se pudo actualizar el contador de inicios de sesión');
+    }
+
     return {
         id: existingUser.id,
         email: existingUser.email,

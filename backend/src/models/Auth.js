@@ -23,6 +23,14 @@ const authSchema = new mongoose.Schema({
         enum: { values: ['user', 'admin'], message: 'El rol debe ser user o admin' },
         default: 'user',
     },
+    loginCount: {
+        type: Number,
+        default: 0,
+    },
+    lastLogin: {
+        type: Date,
+        default: null,
+    }
 }, { timestamps: true });
 
 export const Auth = mongoose.model("Auth", authSchema);
