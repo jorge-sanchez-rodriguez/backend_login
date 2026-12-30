@@ -4,9 +4,10 @@ import { BrowserRouter } from "react-router-dom";
 import "./index.css";
 
 import { Routes, Route } from "react-router-dom";
-import Layout from "./components/Layout";
+import { Layout } from "./components/Layout";
 import { Login } from "./components/Login";
 import { Register } from "./components/Register";
+import { Home } from "./components/Home";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
@@ -16,6 +17,9 @@ createRoot(document.getElementById("root")).render(
           <Route index element={<Home />} />
           <Route path="login" element={<Login />} />
           <Route path="register" element={<Register />} />
+          <Route path="usuarios" element={<h1>Usuarios</h1>} />
+          <Route path="informes" element={<h1>Informes</h1>} />
+          <Route path="configuracion" element={<h1>Configuración</h1>} />
         </Route>
       </Routes>
     </BrowserRouter>
