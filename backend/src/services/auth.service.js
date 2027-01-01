@@ -53,6 +53,11 @@ const register = async (data) => {
         // Valida el email y la contraseña, antes de consultar el correo y cifrar la contraseña, aplicamos las restricciones definidas en el modelo.
         await user.validate();
 
+        if ([...password].length < 8 || !/\p{Lu}/u.test(password) || !/\p{Ll}/u.test(password) ||
+            !/\p{Nd}/u.test(password) || !/[\p{P}\p{S}]/u.test(password)) {
+            throw new InvalidRegistrationError('La contraseña debe incluir mayúscula, minúscula, dígito y carácter especial');
+        }
+
         // Lo hacemos con Auth, ya que user.validate() no garantiza que el correo sea único, y Auth.exists() es más eficiente que findOne().
         if (await Auth.exists({ email: user.email })) {
             throw new EmailAlreadyRegisteredError('El correo electrónico ya está registrado');

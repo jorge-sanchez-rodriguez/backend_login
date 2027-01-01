@@ -63,7 +63,7 @@ const saveProfile = async (profile) => {
     return profile;
 };
 
-const create = async (data, actor) => {
+const create = async (data, user, avatarImage) => {
     validateInput(data, true);
     const profile = new UserProfile(data);
     try {
@@ -74,31 +74,43 @@ const create = async (data, actor) => {
         }
         throw error;
     }
-    if (String(profile.auth) !== actor.id) {
+    if (String(profile.auth) !== user.id) {
         throw new ProfileForbiddenError('No puedes crear un perfil para otra cuenta');
     }
     if (!await Auth.exists({ _id: profile.auth })) {
         throw new ProfileAccountNotFoundError('La cuenta no existe');
     }
+    if (avatarImage) {
+        profile.avatarImage = avatarImage;
+    }
     return saveProfile(profile);
 };
 
-const profileFilter = (actor) => ({ auth: actor.id });
+const profileFilter = (user) => ({ auth: user.id });
 
-const list = async (actor) => UserProfile.find(profileFilter(actor));
+const list = async (user) => UserProfile.find(profileFilter(user));
 
-const getById = async (id, actor) => {
+const getById = async (id, user) => {
     validateId(id);
-    const profile = await UserProfile.findOne({ _id: id, ...profileFilter(actor) });
+    const profile = await UserProfile.findOne({ _id: id, ...profileFilter(user) });
     if (!profile) {
         throw new ProfileNotFoundError('Perfil no encontrado');
     }
     return profile;
 };
 
-const update = async (id, data, actor) => {
+const getAvatar = async (id, user) => {
+    validateId(id);
+    const profile = await UserProfile.findOne({ _id: id, ...profileFilter(user) }).select('+avatarImage');
+    if (!profile?.avatarImage) {
+        throw new ProfileNotFoundError('Avatar no encontrado');
+    }
+    return profile.avatarImage;
+};
+
+const update = async (id, data, user) => {
     validateInput(data, false);
-    const profile = await getById(id, actor);
+    const profile = await getById(id, user);
 
     for (const [field, value] of Object.entries(data)) {
         if (field === 'address' && value !== null) {
@@ -113,12 +125,12 @@ const update = async (id, data, actor) => {
     return saveProfile(profile);
 };
 
-const remove = async (id, actor) => {
+const remove = async (id, user) => {
     validateId(id);
-    const profile = await UserProfile.findOneAndDelete({ _id: id, ...profileFilter(actor) });
+    const profile = await UserProfile.findOneAndDelete({ _id: id, ...profileFilter(user) });
     if (!profile) {
         throw new ProfileNotFoundError('Perfil no encontrado');
     }
 };
 
-export default { create, list, getById, update, remove };
+export default { create, list, getById, getAvatar, update, remove };

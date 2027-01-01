@@ -25,8 +25,19 @@ const handleError = (res, error) => {
 
 const create = async (req, res) => {
     try {
-        const profile = await userProfileService.create(req.body, req.auth);
+        const profile = await userProfileService.create(req.body, req.auth, req.avatarImage);
         return res.status(201).json({ profile });
+    } catch (error) {
+        return handleError(res, error);
+    }
+};
+
+const getAvatar = async (req, res) => {
+    try {
+        const avatar = await userProfileService.getAvatar(req.params.id, req.auth);
+        res.set('Cache-Control', 'private, no-store');
+        res.set('X-Content-Type-Options', 'nosniff');
+        return res.type(avatar.contentType).send(avatar.data);
     } catch (error) {
         return handleError(res, error);
     }
@@ -68,4 +79,4 @@ const remove = async (req, res) => {
     }
 };
 
-export default { create, list, getById, update, remove };
+export default { create, list, getById, getAvatar, update, remove };

@@ -43,11 +43,26 @@ const userprofileSchema = new mongoose.Schema({
             message: "El avatar debe ser una URL HTTP o HTTPS valida",
         },
     },
+    avatarImage: {
+        type: new mongoose.Schema({
+            data: { type: Buffer, required: true },
+            contentType: { type: String, required: true, enum: ["image/jpeg", "image/png", "image/webp"] },
+        }, { _id: false }),
+        select: false,
+    },
     salary: {
         type: Number,
         required: [true, "El sueldo es obligatorio"],
         min: [0, "El sueldo no puede ser negativo"],
     },
-}, { timestamps: true });
+}, {
+    timestamps: true,
+    toJSON: {
+        transform: (_doc, result) => {
+            delete result.avatarImage;
+            return result;
+        },
+    },
+});
 
 export const UserProfile = mongoose.model("UserProfile", userprofileSchema);

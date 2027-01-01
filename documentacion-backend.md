@@ -27,8 +27,10 @@
 Dependencias del backend:
 
 Para instalarlas desde `backend/`:
-pnpm add express mongoose dotenv bcryptjs jsonwebtoken cookie-parser cors
+pnpm add express mongoose dotenv bcryptjs jsonwebtoken cookie-parser cors multer file-type
 pnpm add -D nodemon
+
+`file-type` requiere Node.js 22 o superior.
 
 ## 3. Dependencias
 
@@ -39,6 +41,8 @@ pnpm add -D nodemon
 - `jsonwebtoken`: creacion de tokens de autenticacion.
 - `cookie-parser`: lectura de cookies en Express.
 - `cors`: peticiones desde el frontend.
+- `multer`: recepcion de archivos `multipart/form-data`.
+- `file-type`: comprobacion del formato de la imagen a partir de sus bytes.
 - `nodemon`: reinicio durante el desarrollo.
 
 Scripts recomendados:
@@ -113,6 +117,8 @@ El indice unico de `email` impide guardar dos cuentas con el mismo correo. Si ya
 
 El modelo `UserProfile` utiliza la coleccion `userprofiles`. Su campo obligatorio `auth` contiene un `ObjectId` con referencia a `Auth`; un indice unico impide asociar mas de un perfil a la misma cuenta. Si ya hay perfiles duplicados, el indice no puede crearse y el backend no arranca hasta resolverlos manualmente.
 
+El campo opcional `avatarImage` guarda los bytes de la imagen y su tipo en el mismo documento. Estos datos se excluyen de las respuestas normales; el campo `avatar` de URL sigue siendo compatible con clientes existentes.
+
 MongoDB no comprueba automaticamente que la cuenta referenciada exista ni elimina el perfil si se borra la cuenta. El servicio comprueba que la cuenta exista al crear un perfil, pero no elimina el perfil automaticamente al borrar la cuenta. El registro actual no crea perfiles automaticamente.
 
 El perfil requiere `name`, `surname`, `birthDate` y `salary`, ademas de la cuenta. El nombre y los apellidos se recortan y admiten hasta 100 y 150 caracteres; la fecha de nacimiento debe ser valida y no futura. La direccion y cada uno de sus campos son opcionales; calle, ciudad, codigo postal y pais tienen longitudes maximas de 200, 100, 20 y 100 caracteres respectivamente. El sueldo es un numero finito no negativo que representa el sueldo final; no se almacenan la moneda ni el periodo.
@@ -139,7 +145,7 @@ Las rutas de autenticacion se montan bajo `/auth` desde `backend/src/routes/inde
 
 1. El controlador recibe los datos JSON de la peticion y llama al servicio de autenticacion.
 2. El servicio comprueba que el cuerpo sea un objeto y que `email` y `password`, si se proporcionan, sean cadenas.
-3. El servicio toma del cuerpo solamente `email` y `password`, crea el usuario Mongoose y lo valida antes de guardarlo. El correo es obligatorio, se recortan los espacios de los extremos, debe tener un formato valido y no superar 254 caracteres. La contraseña es obligatoria, debe tener al menos 8 caracteres y no superar 72 bytes UTF-8. El esquema establece `user` como rol predeterminado; otros campos enviados en el cuerpo, incluido `role`, no se copian al usuario.
+3. El servicio toma del cuerpo solamente `email` y `password`, crea el usuario Mongoose y lo valida antes de guardarlo. El correo es obligatorio, se recortan los espacios de los extremos, debe tener un formato valido y no superar 254 caracteres. La contraseña es obligatoria, debe tener al menos 8 caracteres y no superar 72 bytes UTF-8; en el registro tambien debe incluir mayuscula, minuscula, digito y caracter especial (puntuacion o simbolo Unicode). El esquema establece `user` como rol predeterminado; otros campos enviados en el cuerpo, incluido `role`, no se copian al usuario.
 4. Se comprueba si ya existe el correo y se cifra la contraseña con `bcryptjs` usando un factor de coste de 10. El indice unico de MongoDB protege tambien frente a registros duplicados concurrentes.
 5. Se guarda el usuario y se responde con HTTP 201 y los campos `id`, `email` y `role`; la contraseña cifrada no se incluye en la respuesta.
 
@@ -150,14 +156,14 @@ Ejemplo de cuerpo:
 ```json
 {
   "email": "usuario@ejemplo.com",
-  "password": "una-clave-segura"
+  "password": "Ejemplo1!"
 }
 ```
 
 ### Inicio de sesion implementado
 
 1. El controlador pasa el cuerpo de la peticion al servicio.
-2. El servicio comprueba que sea un objeto y que `email` y `password`, si se proporcionan, sean cadenas. Crea un documento `Auth` en memoria y llama a `user.validate()` para aplicar las mismas restricciones del modelo que en el registro, incluido el limite de 72 bytes UTF-8.
+2. El servicio comprueba que sea un objeto y que `email` y `password`, si se proporcionan, sean cadenas. Crea un documento `Auth` en memoria y llama a `user.validate()` para aplicar las restricciones del modelo, incluido el limite de 72 bytes UTF-8. No exige la nueva complejidad en el login, para permitir el acceso a cuentas existentes.
 3. Busca la cuenta en `auths` por el correo validado y compara la contraseña recibida con el hash guardado mediante `bcrypt.compare`.
 4. Si coinciden, incrementa de forma atomica el campo `loginCount` de la cuenta y devuelve al controlador los campos `id`, `email` y `role`, sin incluir el hash. El contador comienza en 0 y no aumenta en intentos fallidos.
 5. El controlador firma un JWT de 15 minutos con `JWT_SECRET` y lo envia en una cookie `HttpOnly`, con `SameSite=Lax` y `Secure` fuera de desarrollo. Responde con HTTP 200 y los datos del usuario; el token no se incluye en el JSON.
@@ -172,7 +178,7 @@ Ejemplo de cuerpo:
 ```json
 {
   "email": "usuario@ejemplo.com",
-  "password": "una-clave-segura"
+  "password": "Ejemplo1!"
 }
 ```
 
@@ -195,6 +201,7 @@ Si se elimina una cuenta, su JWT seguira siendo valido hasta que caduque y podri
 | POST | `/users` | Crear un perfil para una cuenta existente. |
 | GET | `/users` | Listar los perfiles permitidos, sin paginacion. |
 | GET | `/users/:id` | Consultar un perfil por su identificador. |
+| GET | `/users/:id/avatar` | Obtener la imagen binaria del perfil propio. |
 | PATCH | `/users/:id` | Actualizar los campos enviados. |
 | DELETE | `/users/:id` | Eliminar el perfil, sin eliminar la cuenta `Auth`. |
 
@@ -211,6 +218,8 @@ Ejemplo de creacion; `auth` debe contener el identificador de la cuenta autentic
 ```
 
 La creacion requiere `auth`, `name`, `surname`, `birthDate` y `salary`. Los campos `phone`, `address` y `avatar` son opcionales; sus restricciones se describen en la seccion 5. Solo se aceptan los campos definidos para el perfil.
+
+Para crear un perfil con imagen, `POST /users` tambien acepta `multipart/form-data` con un campo `profile` que contiene el JSON del perfil y un archivo `avatar`. El servidor acepta JPEG, PNG y WebP identificados por sus bytes, con un maximo de 1 MB; un archivo demasiado grande produce HTTP 413. La imagen se guarda con el perfil y se recupera mediante la ruta autenticada de avatar. La subida y modificacion de imagenes en perfiles ya creados aun no estan implementadas. Sin archivo sigue aceptandose JSON como antes.
 
 Para actualizar un perfil se envia al menos un campo modificable. Por ejemplo, `PATCH /users/:id` con:
 
